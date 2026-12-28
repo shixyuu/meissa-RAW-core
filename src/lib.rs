@@ -57,7 +57,8 @@ pub use pipeline::{
     ProgressEvent,
 };
 pub use preview::{
-    compute_histogram, quick_bayer_preview, render_srgb_preview, RgbHistogram, SrgbPreview,
+    apply_subtractive_filmic, compute_histogram, quick_bayer_preview, render_srgb_preview,
+    render_srgb_preview_with_look, PreviewLook, RgbHistogram, SrgbPreview,
 };
 pub use raw::{load_raw_bytes, load_raw_file};
 pub use superpixel::{

@@ -34,6 +34,12 @@
 
 适合追求**极致纯净色彩、无摩尔纹、低噪点**的静态风光、产品翻拍或高感素材——牺牲一半边长分辨率，换取没有任何“猜色”痕迹的真实 RGB。
 
+<p align="center">
+  <img src="docs/assets/superpixel_rms_compare.png" alt="RCD 2x2 vs Super Pixel CentroidAligned RMS comparison" width="100%" />
+</p>
+
+*(同色彩与曝光下实拍对比：左 `RCD 2×2` 标准 sRGB `RMS 12.93` ｜ 右 `Super Pixel CentroidAligned` 标准 sRGB `RMS 13.90`，高频锐度约 `+7.5%`；预览默认叠加 OkLab 减色法 S 曲线，导出 Linear DNG 仍保持无损标准。)*
+
 ---
 
 ## 双 ISO（Dual ISO）

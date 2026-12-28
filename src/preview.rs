@@ -1,6 +1,18 @@
 use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
 
 use crate::image::{BayerFrame, CameraMetadata, LinearRgbImage};
+
+/// Color rendering look applied after camera-to-linear-sRGB color matching.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum PreviewLook {
+    /// Standard linear sRGB with highlight roll-off (no tone curve or density shift).
+    Standard,
+    /// Foveon X3 / film-inspired OkLab subtractive color density (`L' = L - k·C²`)
+    /// combined with a gentle S-curve and highlight desaturation.
+    #[default]
+    SubtractiveFilmic,
+}
 
 /// Display-ready 8-bit sRGB RGBA buffer for GUI rendering and histogram analysis.
 #[derive(Debug, Clone)]
@@ -34,11 +46,22 @@ impl Default for RgbHistogram {
 }
 
 /// Renders a [`LinearRgbImage`] into an 8-bit sRGB RGBA preview using camera WB,
-/// `baseline_exposure + extra_ev`, and the camera's D65 `ColorMatrix`.
+/// `baseline_exposure + extra_ev`, the camera's D65 `ColorMatrix`, and the default
+/// [`PreviewLook::SubtractiveFilmic`] look.
 pub fn render_srgb_preview(
     img: &LinearRgbImage,
     max_dim: Option<usize>,
     extra_ev: f32,
+) -> SrgbPreview {
+    render_srgb_preview_with_look(img, max_dim, extra_ev, PreviewLook::default())
+}
+
+/// Renders a [`LinearRgbImage`] into an 8-bit sRGB RGBA preview with an explicit [`PreviewLook`].
+pub fn render_srgb_preview_with_look(
+    img: &LinearRgbImage,
+    max_dim: Option<usize>,
+    extra_ev: f32,
+    look: PreviewLook,
 ) -> SrgbPreview {
     if img.width == 0 || img.height == 0 {
         return SrgbPreview {
@@ -92,7 +115,7 @@ pub fn render_srgb_preview(
                 let sg = cam_to_srgb[3] * r + cam_to_srgb[4] * g + cam_to_srgb[5] * b;
                 let sb = cam_to_srgb[6] * r + cam_to_srgb[7] * g + cam_to_srgb[8] * b;
 
-                let [or, og, ob] = linear_rgb_to_srgb_u8([sr, sg, sb]);
+                let [or, og, ob] = linear_rgb_to_srgb_u8_with_look([sr, sg, sb], look);
                 dst[0] = or;
                 dst[1] = og;
                 dst[2] = ob;
@@ -179,7 +202,7 @@ pub fn quick_bayer_preview(frame: &BayerFrame, max_dim: usize, extra_ev: f32) ->
                 let sg = cam_to_srgb[3] * r + cam_to_srgb[4] * g + cam_to_srgb[5] * b;
                 let sb = cam_to_srgb[6] * r + cam_to_srgb[7] * g + cam_to_srgb[8] * b;
 
-                let [or, og, ob] = linear_rgb_to_srgb_u8([sr, sg, sb]);
+                let [or, og, ob] = linear_rgb_to_srgb_u8_with_look([sr, sg, sb], PreviewLook::default());
                 dst[0] = or;
                 dst[1] = og;
                 dst[2] = ob;
@@ -328,21 +351,13 @@ pub(crate) fn linear_to_srgb_u8(v: f32) -> u8 {
     (s * 255.0).round().clamp(0.0, 255.0) as u8
 }
 
-/// Converts one linear sRGB pixel to 8-bit sRGB with highlight handling.
-///
-/// White balance is applied after sensor saturation, so a fully saturated
-/// neutral pixel arrives here as e.g. `[2.69, 0.71, 1.81]` (green lags
-/// because its WB gain is 1.0 while red/blue gains are > 1). Clamping each
-/// channel independently would render that as magenta `(255, 220, 255)`.
-/// Instead, following rawler's `clip_euclidean_norm_avg`, pixels above 1.0
-/// are averaged between their hue-preserving max-normalized color and their
-/// Euclidean norm, rolling saturated highlights off toward white while
-/// keeping moderately over-range colors recognizable.
+/// Rolls over-range linear sRGB values toward white using rawler's
+/// `clip_euclidean_norm_avg` formula so saturated neutral highlights never turn magenta.
 #[inline]
-pub(crate) fn linear_rgb_to_srgb_u8(rgb: [f32; 3]) -> [u8; 3] {
+fn roll_highlights_linear(rgb: [f32; 3]) -> [f32; 3] {
     let clipped = rgb.map(|v| if v.is_finite() { v.max(0.0) } else { 0.0 });
     let max_val = clipped[0].max(clipped[1]).max(clipped[2]);
-    let rolled = if max_val > 1.0 {
+    if max_val > 1.0 {
         let eucl = (clipped[0] * clipped[0]
             + clipped[1] * clipped[1]
             + clipped[2] * clipped[2])
@@ -351,12 +366,84 @@ pub(crate) fn linear_rgb_to_srgb_u8(rgb: [f32; 3]) -> [u8; 3] {
         clipped.map(|v| (v / max_val + eucl) * 0.5)
     } else {
         clipped
+    }
+}
+
+/// Applies Foveon X3 / film-inspired subtractive color density (`L' = L - k·C²`)
+/// and a gentle S-curve in OkLab space to a linear sRGB pixel in `[0.0, 1.0]`.
+///
+/// Neutrals (`C == 0`), pure black `[0, 0, 0]`, and pure white `[1, 1, 1]` stay
+/// strictly neutral and anchored, while rich midtone colors gain depth and density.
+#[inline]
+pub fn apply_subtractive_filmic(rgb: [f32; 3]) -> [f32; 3] {
+    let [r, g, b] = rgb.map(|v| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 });
+
+    // Linear sRGB -> LMS -> OkLab (Björn Ottosson)
+    let l = 0.412_221_47 * r + 0.536_332_55 * g + 0.051_445_99 * b;
+    let m = 0.211_903_50 * r + 0.680_699_55 * g + 0.107_396_96 * b;
+    let s = 0.088_302_46 * r + 0.281_718_84 * g + 0.629_978_70 * b;
+
+    let l_ = l.cbrt();
+    let m_ = m.cbrt();
+    let s_ = s.cbrt();
+
+    let cap_l = 0.210_454_26 * l_ + 0.793_617_80 * m_ - 0.004_072_05 * s_;
+    let a = 1.977_998_50 * l_ - 2.428_592_20 * m_ + 0.450_593_70 * s_;
+    let bb = 0.025_904_04 * l_ + 0.782_771_77 * m_ - 0.808_675_77 * s_;
+
+    let c = (a * a + bb * bb).sqrt();
+    let highlight_guard = 1.0 - ((cap_l - 0.68) / 0.32).clamp(0.0, 1.0);
+    let c_boost = 1.0 + 0.42 * highlight_guard;
+    let hi_desat = 1.0 - 0.35 * ((cap_l - 0.80) / 0.20).clamp(0.0, 1.0);
+    let new_c = c * c_boost * hi_desat;
+
+    // Subtractive dye darkening proportional to chroma squared.
+    const K_DENSITY: f32 = 1.85;
+    let l_dark = (cap_l - K_DENSITY * new_c * new_c * (0.30 + 0.70 * highlight_guard)).clamp(0.0, 1.0);
+
+    // Gentle S-curve blending linear lightness with smoothstep.
+    let l_smooth = l_dark * l_dark * (3.0 - 2.0 * l_dark);
+    let l_out = (0.58 * l_dark + 0.42 * l_smooth).clamp(0.0, 1.0);
+
+    let scale = if c > 1e-6 { new_c / c } else { 1.0 };
+    let a_out = a * scale;
+    let b_out = bb * scale;
+
+    // OkLab -> LMS -> linear sRGB
+    let lo = l_out + 0.396_337_78 * a_out + 0.215_803_76 * b_out;
+    let mo = l_out - 0.105_561_35 * a_out - 0.063_854_17 * b_out;
+    let so = l_out - 0.089_484_18 * a_out - 1.291_485_55 * b_out;
+
+    let l3 = lo * lo * lo;
+    let m3 = mo * mo * mo;
+    let s3 = so * so * so;
+
+    [
+        (4.076_741_66 * l3 - 3.307_711_59 * m3 + 0.230_969_93 * s3).clamp(0.0, 1.0),
+        (-1.268_438_00 * l3 + 2.609_757_40 * m3 - 0.341_319_40 * s3).clamp(0.0, 1.0),
+        (-0.004_196_09 * l3 - 0.703_418_61 * m3 + 1.707_614_70 * s3).clamp(0.0, 1.0),
+    ]
+}
+
+/// Converts one linear sRGB pixel to 8-bit sRGB with highlight roll-off and an optional [`PreviewLook`].
+#[inline]
+pub(crate) fn linear_rgb_to_srgb_u8_with_look(rgb: [f32; 3], look: PreviewLook) -> [u8; 3] {
+    let rolled = roll_highlights_linear(rgb);
+    let graded = match look {
+        PreviewLook::Standard => rolled,
+        PreviewLook::SubtractiveFilmic => apply_subtractive_filmic(rolled),
     };
     [
-        linear_to_srgb_u8(rolled[0]),
-        linear_to_srgb_u8(rolled[1]),
-        linear_to_srgb_u8(rolled[2]),
+        linear_to_srgb_u8(graded[0]),
+        linear_to_srgb_u8(graded[1]),
+        linear_to_srgb_u8(graded[2]),
     ]
+}
+
+/// Converts one linear sRGB pixel to 8-bit sRGB with standard highlight handling.
+#[inline]
+pub(crate) fn linear_rgb_to_srgb_u8(rgb: [f32; 3]) -> [u8; 3] {
+    linear_rgb_to_srgb_u8_with_look(rgb, PreviewLook::Standard)
 }
 
 #[cfg(test)]
@@ -424,5 +511,34 @@ mod tests {
     fn in_range_pixel_is_unchanged_by_highlight_rolloff() {
         let out = linear_rgb_to_srgb_u8([0.18, 0.18, 0.18]);
         assert_eq!(out, [linear_to_srgb_u8(0.18); 3]);
+    }
+
+    #[test]
+    fn subtractive_filmic_is_default_and_preserves_anchors_and_neutrals() {
+        assert_eq!(PreviewLook::default(), PreviewLook::SubtractiveFilmic);
+
+        let black = linear_rgb_to_srgb_u8_with_look([0.0, 0.0, 0.0], PreviewLook::default());
+        assert_eq!(black, [0, 0, 0]);
+
+        let white = linear_rgb_to_srgb_u8_with_look([1.0, 1.0, 1.0], PreviewLook::default());
+        assert_eq!(white, [255, 255, 255]);
+
+        // Neutral gray stays strictly neutral (R == G == B within 1 LSB).
+        let gray = linear_rgb_to_srgb_u8_with_look([0.25, 0.25, 0.25], PreviewLook::default());
+        assert!((gray[0] as i32 - gray[1] as i32).abs() <= 1);
+        assert!((gray[1] as i32 - gray[2] as i32).abs() <= 1);
+    }
+
+    #[test]
+    fn subtractive_filmic_deepens_saturated_midtone() {
+        let std_lin = [0.65_f32, 0.15_f32, 0.12_f32];
+        let sub_lin = apply_subtractive_filmic(std_lin);
+        let luma = |p: [f32; 3]| 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
+        assert!(
+            luma(sub_lin) < luma(std_lin),
+            "expected subtractive density to darken saturated red: std={} sub={}",
+            luma(std_lin),
+            luma(sub_lin)
+        );
     }
 }
