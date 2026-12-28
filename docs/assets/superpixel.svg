@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 280" width="880" height="280">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#18181B"/>
+      <stop offset="100%" stop-color="#111113"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#0165DD"/>
+    </marker>
+    <style>
+      .title { font: 700 18px system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #F4F4F5; }
+      .sub { font: 400 13px system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #A1A1AA; }
+      .label { font: 600 14px system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #E4E4E7; }
+      .cell { font: 700 13px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #FFFFFF; text-anchor: middle; dominant-baseline: central; }
+      .badge { font: 600 11px system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #93C5FD; text-anchor: middle; }
+      .pill { font: 600 12px system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #D4D4D8; text-anchor: middle; dominant-baseline: central; }
+    </style>
+  </defs>
+
+  <!-- Card background -->
+  <rect x="0" y="0" width="880" height="280" rx="16" fill="url(#bg)" stroke="#27272A" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="36" y="42" class="title">Bayer Super Pixel · 超级像素</text>
+  <text x="36" y="64" class="sub">将 2×2 原始传感器单元直接合成为 1 个纯净线性 RGB 像素，不做跨通道猜测</text>
+
+  <!-- Left: 4x4 Bayer CFA -->
+  <g transform="translate(56, 92)">
+    <text x="80" y="-6" class="label" text-anchor="middle">原始 Bayer 阵列 (4×4)</text>
+
+    <!-- Row 0 -->
+    <rect x="0" y="8" width="38" height="38" rx="6" fill="#D94848"/>
+    <text x="19" y="27" class="cell">R</text>
+    <rect x="42" y="8" width="38" height="38" rx="6" fill="#2FA35B"/>
+    <text x="61" y="27" class="cell">G</text>
+    <rect x="88" y="8" width="38" height="38" rx="6" fill="#D94848"/>
+    <text x="107" y="27" class="cell">R</text>
+    <rect x="130" y="8" width="38" height="38" rx="6" fill="#2FA35B"/>
+    <text x="149" y="27" class="cell">G</text>
+
+    <!-- Row 1 -->
+    <rect x="0" y="50" width="38" height="38" rx="6" fill="#258A4C"/>
+    <text x="19" y="69" class="cell">G</text>
+    <rect x="42" y="50" width="38" height="38" rx="6" fill="#3B82F6"/>
+    <text x="61" y="69" class="cell">B</text>
+    <rect x="88" y="50" width="38" height="38" rx="6" fill="#258A4C"/>
+    <text x="107" y="69" class="cell">G</text>
+    <rect x="130" y="50" width="38" height="38" rx="6" fill="#3B82F6"/>
+    <text x="149" y="69" class="cell">B</text>
+
+    <!-- Row 2 -->
+    <rect x="0" y="96" width="38" height="38" rx="6" fill="#D94848"/>
+    <text x="19" y="115" class="cell">R</text>
+    <rect x="42" y="96" width="38" height="38" rx="6" fill="#2FA35B"/>
+    <text x="61" y="115" class="cell">G</text>
+    <rect x="88" y="96" width="38" height="38" rx="6" fill="#D94848"/>
+    <text x="107" y="115" class="cell">R</text>
+    <rect x="130" y="96" width="38" height="38" rx="6" fill="#2FA35B"/>
+    <text x="149" y="115" class="cell">G</text>
+
+    <!-- Row 3 -->
+    <rect x="0" y="138" width="38" height="38" rx="6" fill="#258A4C"/>
+    <text x="19" y="157" class="cell">G</text>
+    <rect x="42" y="138" width="38" height="38" rx="6" fill="#3B82F6"/>
+    <text x="61" y="157" class="cell">B</text>
+    <rect x="88" y="138" width="38" height="38" rx="6" fill="#258A4C"/>
+    <text x="107" y="157" class="cell">G</text>
+    <rect x="130" y="138" width="38" height="38" rx="6" fill="#3B82F6"/>
+    <text x="149" y="157" class="cell">B</text>
+
+    <!-- Dashed 2x2 superpixel grouping boxes -->
+    <rect x="-2" y="6" width="84" height="84" rx="8" fill="none" stroke="#F4F4F5" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.65"/>
+    <rect x="86" y="6" width="84" height="84" rx="8" fill="none" stroke="#F4F4F5" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.35"/>
+    <rect x="-2" y="94" width="84" height="84" rx="8" fill="none" stroke="#F4F4F5" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.35"/>
+    <rect x="86" y="94" width="84" height="84" rx="8" fill="none" stroke="#F4F4F5" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.35"/>
+  </g>
+
+  <!-- Center: Process arrow and pills -->
+  <g transform="translate(274, 152)">
+    <line x1="0" y1="26" x2="178" y2="26" stroke="#0165DD" stroke-width="3" marker-end="url(#arrow)"/>
+    <rect x="20" y="-10" width="136" height="24" rx="12" fill="#133660" stroke="#0165DD" stroke-width="1"/>
+    <text x="88" y="6" class="badge">2×2 物理直合</text>
+    <text x="88" y="54" class="sub" text-anchor="middle">无去马赛克伪彩</text>
+    <text x="88" y="72" class="sub" text-anchor="middle">可选质心对齐 · 坏点抑制</text>
+  </g>
+
+  <!-- Middle-Right: 2x2 Linear RGB -->
+  <g transform="translate(496, 108)">
+    <text x="68" y="-22" class="label" text-anchor="middle">纯净线性 RGB (2×2)</text>
+
+    <rect x="0" y="6" width="64" height="64" rx="10" fill="#52525B" stroke="#F4F4F5" stroke-width="1.5" opacity="0.95"/>
+    <circle cx="20" cy="26" r="6" fill="#D94848"/>
+    <circle cx="44" cy="26" r="6" fill="#2FA35B"/>
+    <circle cx="32" cy="46" r="6" fill="#3B82F6"/>
+
+    <rect x="72" y="6" width="64" height="64" rx="10" fill="#3F3F46" stroke="#71717A" stroke-width="1"/>
+    <circle cx="92" cy="26" r="6" fill="#D94848"/>
+    <circle cx="116" cy="26" r="6" fill="#2FA35B"/>
+    <circle cx="104" cy="46" r="6" fill="#3B82F6"/>
+
+    <rect x="0" y="78" width="64" height="64" rx="10" fill="#3F3F46" stroke="#71717A" stroke-width="1"/>
+    <circle cx="20" cy="98" r="6" fill="#D94848"/>
+    <circle cx="44" cy="98" r="6" fill="#2FA35B"/>
+    <circle cx="32" cy="118" r="6" fill="#3B82F6"/>
+
+    <rect x="72" y="78" width="64" height="64" rx="10" fill="#3F3F46" stroke="#71717A" stroke-width="1"/>
+    <circle cx="92" cy="98" r="6" fill="#D94848"/>
+    <circle cx="116" cy="98" r="6" fill="#2FA35B"/>
+    <circle cx="104" cy="118" r="6" fill="#3B82F6"/>
+  </g>
+
+  <!-- Far Right: Benefits summary -->
+  <g transform="translate(674, 108)">
+    <rect x="0" y="6" width="166" height="36" rx="10" fill="#202024" stroke="#3F3F46" stroke-width="1"/>
+    <text x="83" y="24" class="pill">零伪彩 · 零摩尔纹</text>
+
+    <rect x="0" y="54" width="166" height="36" rx="10" fill="#202024" stroke="#3F3F46" stroke-width="1"/>
+    <text x="83" y="72" class="pill">色彩更纯净 · 噪点更低</text>
+
+    <rect x="0" y="102" width="166" height="36" rx="10" fill="#202024" stroke="#3F3F46" stroke-width="1"/>
+    <text x="83" y="120" class="pill">边长减半 · 极速出图</text>
+  </g>
+</svg>

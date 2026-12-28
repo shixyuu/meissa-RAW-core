@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 280" width="880" height="280">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#18181B"/>
+      <stop offset="100%" stop-color="#111113"/>
+    </linearGradient>
+    <linearGradient id="drSingle" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#3F3F46"/>
+      <stop offset="65%" stop-color="#9CA3AF"/>
+      <stop offset="100%" stop-color="#F4F4F5"/>
+    </linearGradient>
+    <linearGradient id="drDual" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1D4ED8"/>
+      <stop offset="28%" stop-color="#3B82F6"/>
+      <stop offset="65%" stop-color="#A1A1AA"/>
+      <stop offset="100%" stop-color="#FBBF24"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#0165DD"/>
+    </marker>
+    <style>
+      .title { font: 700 18px system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #F4F4F5; }
+      .sub { font: 400 13px system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #A1A1AA; }
+      .label { font: 600 14px system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #E4E4E7; }
+      .rowtxt { font: 600 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #FFFFFF; dominant-baseline: central; }
+      .badge { font: 600 11px system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #93C5FD; text-anchor: middle; }
+      .small { font: 500 11px system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #A1A1AA; }
+      .hi { font: 700 12px system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #FBBF24; }
+    </style>
+  </defs>
+
+  <!-- Card background -->
+  <rect x="0" y="0" width="880" height="280" rx="16" fill="url(#bg)" stroke="#27272A" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="36" y="42" class="title">Magic Lantern Dual ISO · 双 ISO</text>
+  <text x="36" y="64" class="sub">隔行采用高低两套 ISO 同步曝光，在单张 RAW 中同时留住高光细节与纯净暗部</text>
+
+  <!-- Left: Alternating 2-row sensor exposure -->
+  <g transform="translate(48, 92)">
+    <text x="108" y="-6" class="label" text-anchor="middle">单次拍摄 · 隔行双曝光</text>
+
+    <!-- Pair 1: Low ISO (Highlight) -->
+    <rect x="0" y="8" width="216" height="20" rx="4" fill="#B45309"/>
+    <text x="10" y="18" class="rowtxt">ISO 100  ·  保高光不过曝</text>
+    <rect x="0" y="31" width="216" height="20" rx="4" fill="#B45309" opacity="0.88"/>
+    <text x="10" y="41" class="rowtxt">ISO 100  ·  保高光不过曝</text>
+
+    <!-- Pair 2: High ISO (Shadow) -->
+    <rect x="0" y="57" width="216" height="20" rx="4" fill="#1D4ED8"/>
+    <text x="10" y="67" class="rowtxt">ISO 1600 ·  抬暗部降底噪</text>
+    <rect x="0" y="80" width="216" height="20" rx="4" fill="#1D4ED8" opacity="0.88"/>
+    <text x="10" y="90" class="rowtxt">ISO 1600 ·  抬暗部降底噪</text>
+
+    <!-- Pair 3: Low ISO -->
+    <rect x="0" y="106" width="216" height="20" rx="4" fill="#B45309"/>
+    <text x="10" y="116" class="rowtxt">ISO 100  ·  保高光不过曝</text>
+    <rect x="0" y="129" width="216" height="20" rx="4" fill="#B45309" opacity="0.88"/>
+    <text x="10" y="139" class="rowtxt">ISO 100  ·  保高光不过曝</text>
+
+    <!-- Pair 4: High ISO -->
+    <rect x="0" y="155" width="216" height="20" rx="4" fill="#1D4ED8"/>
+    <text x="10" y="165" class="rowtxt">ISO 1600 ·  抬暗部降底噪</text>
+  </g>
+
+  <!-- Center: Arrow and steps -->
+  <g transform="translate(298, 152)">
+    <line x1="0" y1="26" x2="174" y2="26" stroke="#0165DD" stroke-width="3" marker-end="url(#arrow)"/>
+    <rect x="14" y="-10" width="144" height="24" rx="12" fill="#133660" stroke="#0165DD" stroke-width="1"/>
+    <text x="86" y="6" class="badge">自动相位检测 &amp; 融合</text>
+    <text x="86" y="54" class="sub" text-anchor="middle">稳健标定 · 缺失行插值</text>
+    <text x="86" y="72" class="sub" text-anchor="middle">三区域 HDR 无缝合成</text>
+  </g>
+
+  <!-- Right: Dynamic Range Comparison -->
+  <g transform="translate(510, 96)">
+    <text x="165" y="-10" class="label" text-anchor="middle">单张 RAW 动态范围对比</text>
+
+    <!-- Single ISO Bar -->
+    <text x="0" y="22" class="sub">普通单 ISO 曝光</text>
+    <rect x="64" y="34" width="202" height="26" rx="7" fill="url(#drSingle)" stroke="#52525B" stroke-width="1"/>
+    <rect x="0" y="34" width="58" height="26" rx="7" fill="#18181B" stroke="#3F3F46" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="29" y="51" class="small" text-anchor="middle">死黑噪点</text>
+    <rect x="272" y="34" width="58" height="26" rx="7" fill="#18181B" stroke="#3F3F46" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="301" y="51" class="small" text-anchor="middle">死白溢出</text>
+
+    <!-- Dual ISO Bar -->
+    <text x="0" y="96" class="sub">Dual ISO HDR 融合</text>
+    <rect x="0" y="108" width="330" height="30" rx="8" fill="url(#drDual)" stroke="#F4F4F5" stroke-width="1.2"/>
+    <text x="64" y="127" class="rowtxt" text-anchor="middle">洁净暗部</text>
+    <text x="165" y="127" class="rowtxt" text-anchor="middle">平滑中间调</text>
+    <text x="268" y="127" class="rowtxt" text-anchor="middle">保留高光</text>
+
+    <!-- Bottom gain tag -->
+    <rect x="86" y="150" width="158" height="24" rx="12" fill="#272013" stroke="#D97706" stroke-width="1"/>
+    <text x="165" y="166" class="hi" text-anchor="middle">显著扩展可用动态范围</text>
+  </g>
+</svg>
