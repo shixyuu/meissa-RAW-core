@@ -33,7 +33,7 @@
   <rect x="0" y="0" width="880" height="280" rx="16" fill="url(#bg)" stroke="#27272A" stroke-width="1.5"/>
 
   <!-- Header -->
-  <text x="36" y="42" class="title">Magic Lantern Dual ISO · 双 ISO</text>
+  <text x="36" y="42" class="title">Corona · 隔行双曝光 HDR 融合</text>
   <text x="36" y="64" class="sub">隔行采用高低两套 ISO 同步曝光，在单张 RAW 中同时留住高光细节与纯净暗部</text>
 
   <!-- Left: Alternating 2-row sensor exposure -->
@@ -84,8 +84,8 @@
     <rect x="272" y="34" width="58" height="26" rx="7" fill="#18181B" stroke="#3F3F46" stroke-width="1" stroke-dasharray="3 3"/>
     <text x="301" y="51" class="small" text-anchor="middle">死白溢出</text>
 
-    <!-- Dual ISO Bar -->
-    <text x="0" y="96" class="sub">Dual ISO HDR 融合</text>
+    <!-- Corona Bar -->
+    <text x="0" y="96" class="sub">Corona HDR 融合</text>
     <rect x="0" y="108" width="330" height="30" rx="8" fill="url(#drDual)" stroke="#F4F4F5" stroke-width="1.2"/>
     <text x="64" y="127" class="rowtxt" text-anchor="middle">洁净暗部</text>
     <text x="165" y="127" class="rowtxt" text-anchor="middle">平滑中间调</text>

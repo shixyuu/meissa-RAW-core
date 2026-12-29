@@ -4,9 +4,9 @@ use serde::{Deserialize, Serialize};
 use crate::error::{MeissaError, Result};
 use crate::image::{BayerFrame, BayerPattern, CameraMetadata, LinearRgbImage};
 
-/// Sub-pixel phase alignment mode for 2x2 Bayer Super Pixel collapse.
+/// Sub-pixel phase alignment mode for 2x2 Bayer Solis collapse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum SuperPixelAlignment {
+pub enum SolisAlignment {
     /// Direct 2x2 collapse: `[R, (G1 + G2) / 2, B]`.
     Exact,
     /// Bilinear 9/16-3/16-3/16-1/16 phase alignment shifting R and B to the G centroid.
@@ -18,10 +18,10 @@ pub enum SuperPixelAlignment {
     LumaGuided,
 }
 
-/// Configuration for Bayer Super Pixel processing.
+/// Configuration for Bayer Solis processing.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct SuperPixelConfig {
-    pub alignment: SuperPixelAlignment,
+pub struct SolisConfig {
+    pub alignment: SolisAlignment,
     /// Match G2 (Gb) sensitivity to G1 (Gr) using the robust median midtone ratio.
     pub green_balance: bool,
     /// Replace isolated single-pixel hot spikes using same-color 4-neighbors.
@@ -39,10 +39,10 @@ fn default_chroma_lowpass() -> f32 {
     0.0
 }
 
-impl Default for SuperPixelConfig {
+impl Default for SolisConfig {
     fn default() -> Self {
         Self {
-            alignment: SuperPixelAlignment::CentroidAligned,
+            alignment: SolisAlignment::CentroidAligned,
             green_balance: false,
             hot_pixel_filter: false,
             chroma_lowpass: default_chroma_lowpass(),
@@ -50,13 +50,13 @@ impl Default for SuperPixelConfig {
     }
 }
 
-/// Converts an unscaled [`BayerFrame`] into a half-resolution [`LinearRgbImage`] via Super Pixel.
-pub fn superpixel_bayer(frame: &BayerFrame, cfg: &SuperPixelConfig) -> Result<LinearRgbImage> {
+/// Converts an unscaled [`BayerFrame`] into a half-resolution [`LinearRgbImage`] via Solis.
+pub fn solis_bayer(frame: &BayerFrame, cfg: &SolisConfig) -> Result<LinearRgbImage> {
     if frame.width < 2 || frame.height < 2 || !frame.width.is_multiple_of(2) || !frame.height.is_multiple_of(2) {
         return Err(MeissaError::InvalidDimensions {
             width: frame.width,
             height: frame.height,
-            reason: "Super Pixel requires even dimensions >= 2x2".to_string(),
+            reason: "Solis requires even dimensions >= 2x2".to_string(),
         });
     }
 
@@ -86,7 +86,7 @@ pub fn superpixel_bayer(frame: &BayerFrame, cfg: &SuperPixelConfig) -> Result<Li
             }
         });
 
-    superpixel_normalized_bayer(
+    solis_normalized_bayer(
         frame.width,
         frame.height,
         frame.pattern,
@@ -97,20 +97,20 @@ pub fn superpixel_bayer(frame: &BayerFrame, cfg: &SuperPixelConfig) -> Result<Li
 }
 
 /// Converts a normalized Bayer plane (nominal range `0.0..=1.0`, small negatives allowed)
-/// into a half-resolution `(H/2, W/2)` [`LinearRgbImage`] via Super Pixel.
-pub fn superpixel_normalized_bayer(
+/// into a half-resolution `(H/2, W/2)` [`LinearRgbImage`] via Solis.
+pub fn solis_normalized_bayer(
     width: usize,
     height: usize,
     pattern: BayerPattern,
     data: &[f32],
     metadata: CameraMetadata,
-    cfg: &SuperPixelConfig,
+    cfg: &SolisConfig,
 ) -> Result<LinearRgbImage> {
     if width < 2 || height < 2 || !width.is_multiple_of(2) || !height.is_multiple_of(2) {
         return Err(MeissaError::InvalidDimensions {
             width,
             height,
-            reason: "Super Pixel requires even dimensions >= 2x2".to_string(),
+            reason: "Solis requires even dimensions >= 2x2".to_string(),
         });
     }
     if data.len() != width * height {
@@ -150,17 +150,17 @@ pub fn superpixel_normalized_bayer(
                 let g = 0.5 * (g1 + g2);
 
                 let (r, b) = match cfg.alignment {
-                    SuperPixelAlignment::Exact => {
+                    SolisAlignment::Exact => {
                         let r = src[(y0 + r_off.0) * width + (x0 + r_off.1)];
                         let b = src[(y0 + b_off.0) * width + (x0 + b_off.1)];
                         (r, b)
                     }
-                    SuperPixelAlignment::CentroidAligned => {
+                    SolisAlignment::CentroidAligned => {
                         let r = sample_centroid_aligned(src, width, height, y0, x0, r_off);
                         let b = sample_centroid_aligned(src, width, height, y0, x0, b_off);
                         (r, b)
                     }
-                    SuperPixelAlignment::LumaGuided => {
+                    SolisAlignment::LumaGuided => {
                         let wb_r = if metadata.wb_coeffs[0].is_finite() && metadata.wb_coeffs[0] > 1e-4 {
                             metadata.wb_coeffs[0]
                         } else {
@@ -495,7 +495,7 @@ mod tests {
                 }
             }
             let frame = make_frame(w, h, pat, data);
-            let rgb = superpixel_bayer(&frame, &SuperPixelConfig::default()).unwrap();
+            let rgb = solis_bayer(&frame, &SolisConfig::default()).unwrap();
             assert_eq!(rgb.width, w / 2);
             assert_eq!(rgb.height, h / 2);
             for p in rgb.data.as_chunks::<3>().0 {
@@ -523,13 +523,13 @@ mod tests {
                 }
             }
             let frame = make_frame(w, h, pat, data);
-            let cfg = SuperPixelConfig {
-                alignment: SuperPixelAlignment::CentroidAligned,
+            let cfg = SolisConfig {
+                alignment: SolisAlignment::CentroidAligned,
                 green_balance: false,
                 hot_pixel_filter: false,
                 chroma_lowpass: 0.0,
             };
-            let rgb = superpixel_bayer(&frame, &cfg).unwrap();
+            let rgb = solis_bayer(&frame, &cfg).unwrap();
             // Interior 2x2 cells have valid +/-2 neighbors in all directions.
             for by in 1..(rgb.height - 1) {
                 for bx in 1..(rgb.width - 1) {
@@ -560,13 +560,13 @@ mod tests {
             }
         }
         let frame = make_frame(w, h, BayerPattern::Rggb, data);
-        let cfg = SuperPixelConfig {
-            alignment: SuperPixelAlignment::Exact,
+        let cfg = SolisConfig {
+            alignment: SolisAlignment::Exact,
             green_balance: true,
             hot_pixel_filter: false,
             chroma_lowpass: 0.0,
         };
-        let rgb = superpixel_bayer(&frame, &cfg).unwrap();
+        let rgb = solis_bayer(&frame, &cfg).unwrap();
         let p = rgb.pixel(4, 4);
         assert_relative_eq!(p[1], 0.5, epsilon = 1e-4);
     }
@@ -588,16 +588,16 @@ mod tests {
             }
         }
         let frame = make_frame(w, h, BayerPattern::Rggb, data);
-        let base = SuperPixelConfig {
-            alignment: SuperPixelAlignment::Exact,
+        let base = SolisConfig {
+            alignment: SolisAlignment::Exact,
             green_balance: false,
             hot_pixel_filter: false,
             chroma_lowpass: 0.0,
         };
-        let raw = superpixel_bayer(&frame, &base).unwrap();
-        let lp = superpixel_bayer(
+        let raw = solis_bayer(&frame, &base).unwrap();
+        let lp = solis_bayer(
             &frame,
-            &SuperPixelConfig { chroma_lowpass: 1.0, ..base },
+            &SolisConfig { chroma_lowpass: 1.0, ..base },
         )
         .unwrap();
         let chroma = |img: &LinearRgbImage| {
@@ -625,11 +625,11 @@ mod tests {
             }
         }
         let frame = make_frame(w, h, BayerPattern::Rggb, data);
-        let cfg = SuperPixelConfig {
+        let cfg = SolisConfig {
             chroma_lowpass: 1.0,
             ..Default::default()
         };
-        let rgb = superpixel_bayer(&frame, &cfg).unwrap();
+        let rgb = solis_bayer(&frame, &cfg).unwrap();
         for p in rgb.data.as_chunks::<3>().0 {
             assert_relative_eq!(p[0], target[0], epsilon = 1e-5);
             assert_relative_eq!(p[1], target[1], epsilon = 1e-5);
@@ -639,8 +639,8 @@ mod tests {
 
     #[test]
     fn exact_is_strict_per_cell_no_cross_pixel_bleed() {
-        assert_eq!(SuperPixelConfig::default().alignment, SuperPixelAlignment::CentroidAligned);
-        assert_eq!(SuperPixelConfig::default().chroma_lowpass, 0.0);
+        assert_eq!(SolisConfig::default().alignment, SolisAlignment::CentroidAligned);
+        assert_eq!(SolisConfig::default().chroma_lowpass, 0.0);
 
         let (w, h) = (16, 16);
         let base = [0.10_f32, 0.20_f32, 0.30_f32];
@@ -657,11 +657,11 @@ mod tests {
         data[9 * w + 9] = 100.0 + 0.15 * 1000.0; // B
 
         let frame = make_frame(w, h, BayerPattern::Rggb, data);
-        let cfg = SuperPixelConfig {
-            alignment: SuperPixelAlignment::Exact,
+        let cfg = SolisConfig {
+            alignment: SolisAlignment::Exact,
             ..Default::default()
         };
-        let rgb = superpixel_bayer(&frame, &cfg).unwrap();
+        let rgb = solis_bayer(&frame, &cfg).unwrap();
 
         for by in 0..rgb.height {
             for bx in 0..rgb.width {
@@ -691,7 +691,7 @@ mod tests {
             }
         }
         let frame = make_frame(w, h, BayerPattern::Rggb, data);
-        let rgb = superpixel_bayer(&frame, &SuperPixelConfig::default()).unwrap();
+        let rgb = solis_bayer(&frame, &SolisConfig::default()).unwrap();
         for p in rgb.data.as_chunks::<3>().0 {
             assert_relative_eq!(p[0], -0.015, epsilon = 1e-5);
             assert_relative_eq!(p[1], -0.010, epsilon = 1e-5);
@@ -705,13 +705,13 @@ mod tests {
         let mut data = vec![100.0 + 0.3 * 1000.0; w * h];
         data[8 * w + 8] = 100.0 + 0.99 * 1000.0;
         let frame = make_frame(w, h, BayerPattern::Rggb, data);
-        let cfg = SuperPixelConfig {
-            alignment: SuperPixelAlignment::Exact,
+        let cfg = SolisConfig {
+            alignment: SolisAlignment::Exact,
             green_balance: false,
             hot_pixel_filter: true,
             chroma_lowpass: 0.0,
         };
-        let rgb = superpixel_bayer(&frame, &cfg).unwrap();
+        let rgb = solis_bayer(&frame, &cfg).unwrap();
         for p in rgb.data.as_chunks::<3>().0 {
             assert_relative_eq!(p[0], 0.3, epsilon = 1e-5);
             assert_relative_eq!(p[1], 0.3, epsilon = 1e-5);
@@ -739,13 +739,13 @@ mod tests {
             }
             let mut frame = make_frame(w, h, pat, data);
             frame.metadata.wb_coeffs = wb;
-            let cfg = SuperPixelConfig {
-                alignment: SuperPixelAlignment::LumaGuided,
+            let cfg = SolisConfig {
+                alignment: SolisAlignment::LumaGuided,
                 green_balance: false,
                 hot_pixel_filter: false,
                 chroma_lowpass: 0.0,
             };
-            let rgb = superpixel_bayer(&frame, &cfg).unwrap();
+            let rgb = solis_bayer(&frame, &cfg).unwrap();
             for p in rgb.data.as_chunks::<3>().0 {
                 assert_relative_eq!(p[0], target[0], epsilon = 1e-5);
                 assert_relative_eq!(p[1], target[1], epsilon = 1e-5);
@@ -771,14 +771,14 @@ mod tests {
         let mut frame = make_frame(w, h, BayerPattern::Rggb, data);
         frame.metadata.wb_coeffs = wb;
 
-        let chroma_err = |alignment: SuperPixelAlignment| -> f32 {
-            let cfg = SuperPixelConfig {
+        let chroma_err = |alignment: SolisAlignment| -> f32 {
+            let cfg = SolisConfig {
                 alignment,
                 green_balance: false,
                 hot_pixel_filter: false,
                 chroma_lowpass: 0.0,
             };
-            let rgb = superpixel_bayer(&frame, &cfg).unwrap();
+            let rgb = solis_bayer(&frame, &cfg).unwrap();
             rgb.data
                 .as_chunks::<3>()
                 .0
@@ -787,8 +787,8 @@ mod tests {
                 .sum()
         };
 
-        let err_cen = chroma_err(SuperPixelAlignment::CentroidAligned);
-        let err_lg = chroma_err(SuperPixelAlignment::LumaGuided);
+        let err_cen = chroma_err(SolisAlignment::CentroidAligned);
+        let err_lg = chroma_err(SolisAlignment::LumaGuided);
         assert!(
             err_lg < err_cen,
             "expected LumaGuided neutral edge chroma error ({err_lg}) < CentroidAligned ({err_cen})"

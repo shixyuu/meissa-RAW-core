@@ -7,34 +7,34 @@ use serde::{Deserialize, Serialize};
 use crate::denoise::{process_raw_denoise_bayer, DenoiseConfig, DenoiseSummary};
 use crate::demosaic::{demosaic_bayer_f32, DemosaicAlgorithm};
 use crate::dng::{write_linear_dng, DngOutputConfig};
-use crate::dual_iso::{
-    detect_dual_iso, reconstruct_dual_iso_bayer, smooth_chroma_rgb, DualIsoCalibration,
-    DualIsoConfig, DualIsoDetection,
+use crate::corona::{
+    detect_corona, reconstruct_corona_bayer, smooth_chroma_rgb, CoronaCalibration,
+    CoronaConfig, CoronaDetection,
 };
 use crate::error::{MeissaError, Result};
 use crate::image::{BayerFrame, CameraMetadata, LinearRgbImage};
 use crate::lensfun::{apply_lensfun_from_config, LensfunConfig, LensfunReport};
 use crate::raw::load_raw_file;
-use crate::superpixel::{superpixel_bayer, SuperPixelConfig};
+use crate::solis::{solis_bayer, SolisConfig};
 
 /// High-level processing mode for RAW preprocessing.
 ///
-/// Note: Magic Lantern Dual ISO and 2x2 Bayer Super Pixel are mutually exclusive
+/// Note: Magic Lantern Corona and 2x2 Bayer Solis are mutually exclusive
 /// and cannot be enabled at the same time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ProcessingMode {
-    /// Detect Dual ISO automatically; route Dual ISO frames to full-res `DualIsoFullRes`
-    /// and standard single-ISO frames to `SuperPixel`.
+    /// Detect Corona automatically; route Corona frames to full-res `CoronaFullRes`
+    /// and standard single-ISO frames to `Solis`.
     #[default]
     Auto,
-    /// Standard 2x2 Bayer Super Pixel producing `(H/2, W/2)` Linear DNG (Dual ISO disabled).
-    SuperPixel,
+    /// Standard 2x2 Bayer Solis producing `(H/2, W/2)` Linear DNG (Corona disabled).
+    Solis,
     /// RAW-domain joint denoise + RCD/ONNX demosaic + highlight reconstruction.
     RawDenoise,
-    /// Magic Lantern Dual ISO HDR fusion + RCD/Malvar demosaic producing `(H, W)` Linear DNG.
-    DualIsoFullRes,
-    /// Magic Lantern Dual ISO HDR fusion + RAW-domain denoise/demosaic producing `(H, W)` HDR Linear DNG.
-    DualIsoDenoise,
+    /// Magic Lantern Corona HDR fusion + RCD/Malvar demosaic producing `(H, W)` Linear DNG.
+    CoronaFullRes,
+    /// Magic Lantern Corona HDR fusion + RAW-domain denoise/demosaic producing `(H, W)` HDR Linear DNG.
+    CoronaDenoise,
 }
 
 /// Complete preprocessing pipeline configuration.
@@ -42,8 +42,8 @@ pub enum ProcessingMode {
 pub struct ProcessConfig {
     pub mode: ProcessingMode,
     pub demosaic: DemosaicAlgorithm,
-    pub superpixel: SuperPixelConfig,
-    pub dual_iso: DualIsoConfig,
+    pub solis: SolisConfig,
+    pub corona: CoronaConfig,
     pub denoise: DenoiseConfig,
     pub lensfun: LensfunConfig,
     pub dng: DngOutputConfig,
@@ -56,8 +56,8 @@ impl Default for ProcessConfig {
         Self {
             mode: ProcessingMode::Auto,
             demosaic: DemosaicAlgorithm::Rcd,
-            superpixel: SuperPixelConfig::default(),
-            dual_iso: DualIsoConfig::default(),
+            solis: SolisConfig::default(),
+            corona: CoronaConfig::default(),
             denoise: DenoiseConfig::default(),
             lensfun: LensfunConfig::default(),
             dng: DngOutputConfig::default(),
@@ -69,12 +69,12 @@ impl Default for ProcessConfig {
 impl ProcessConfig {
     /// Validates cross-option invariants before running the pipeline.
     pub fn validate(&self) -> Result<()> {
-        let has_dual_iso_override = self.dual_iso.force
-            || self.dual_iso.phase_override.is_some()
-            || self.dual_iso.ev_override.is_some();
-        if self.mode == ProcessingMode::SuperPixel && has_dual_iso_override {
+        let has_corona_override = self.corona.force
+            || self.corona.phase_override.is_some()
+            || self.corona.ev_override.is_some();
+        if self.mode == ProcessingMode::Solis && has_corona_override {
             return Err(MeissaError::InvalidConfig(
-                "Dual ISO and Super Pixel cannot be enabled at the same time".to_string(),
+                "Corona and Solis cannot be enabled at the same time".to_string(),
             ));
         }
         Ok(())
@@ -100,7 +100,7 @@ pub struct InspectReport {
     pub white_level: [f32; 4],
     pub has_optical_black_by_phase: bool,
     pub metadata: CameraMetadata,
-    pub dual_iso: DualIsoDetection,
+    pub corona: CoronaDetection,
 }
 
 /// Output summary returned after processing a RAW file into a Linear DNG.
@@ -115,8 +115,8 @@ pub struct ProcessReport {
     pub output_width: usize,
     pub output_height: usize,
     pub bayer_pattern: String,
-    pub dual_iso_detection: Option<DualIsoDetection>,
-    pub dual_iso_calibration: Option<DualIsoCalibration>,
+    pub corona_detection: Option<CoronaDetection>,
+    pub corona_calibration: Option<CoronaCalibration>,
     pub denoise: Option<DenoiseSummary>,
     pub lensfun: Option<LensfunReport>,
     pub elapsed_ms: u64,
@@ -127,8 +127,8 @@ pub struct ProcessReport {
 pub struct FrameProcessResult {
     pub image: LinearRgbImage,
     pub effective_mode: ProcessingMode,
-    pub dual_iso_detection: Option<DualIsoDetection>,
-    pub dual_iso_calibration: Option<DualIsoCalibration>,
+    pub corona_detection: Option<CoronaDetection>,
+    pub corona_calibration: Option<CoronaCalibration>,
     pub denoise: Option<DenoiseSummary>,
     pub lensfun: Option<LensfunReport>,
 }
@@ -169,10 +169,10 @@ impl Processor {
         Self
     }
 
-    /// Decodes a RAW file and reports dimensions, color metadata, and Dual ISO detection metrics.
+    /// Decodes a RAW file and reports dimensions, color metadata, and Corona detection metrics.
     pub fn inspect_file(&self, path: &Path) -> Result<InspectReport> {
         let frame = load_raw_file(path)?;
-        let dual_iso = detect_dual_iso(&frame);
+        let corona = detect_corona(&frame);
         Ok(InspectReport {
             input_path: path.to_path_buf(),
             width: frame.width,
@@ -183,7 +183,7 @@ impl Processor {
             white_level: frame.white_level,
             has_optical_black_by_phase: frame.optical_black_by_phase.is_some(),
             metadata: frame.metadata,
-            dual_iso,
+            corona,
         })
     }
 
@@ -201,21 +201,21 @@ impl Processor {
         let mut denoise_opt = None;
 
         if effective_mode == ProcessingMode::Auto {
-            let det = detect_dual_iso(frame);
+            let det = detect_corona(frame);
             detection_opt = Some(det);
-            if det.is_dual_iso
-                || cfg.dual_iso.force
-                || cfg.dual_iso.phase_override.is_some()
-                || cfg.dual_iso.ev_override.is_some()
+            if det.is_corona
+                || cfg.corona.force
+                || cfg.corona.phase_override.is_some()
+                || cfg.corona.ev_override.is_some()
             {
-                effective_mode = ProcessingMode::DualIsoFullRes;
+                effective_mode = ProcessingMode::CoronaFullRes;
             } else {
-                effective_mode = ProcessingMode::SuperPixel;
+                effective_mode = ProcessingMode::Solis;
             }
         }
 
         let mut rgb = match effective_mode {
-            ProcessingMode::SuperPixel => superpixel_bayer(frame, &cfg.superpixel)?,
+            ProcessingMode::Solis => solis_bayer(frame, &cfg.solis)?,
             ProcessingMode::RawDenoise => {
                 let norm = normalize_bayer_frame(frame)?;
                 let mut dn_cfg = cfg.denoise.clone();
@@ -233,8 +233,8 @@ impl Processor {
                 denoise_opt = Some(summary);
                 img
             }
-            ProcessingMode::DualIsoFullRes => {
-                let dual = reconstruct_dual_iso_bayer(frame, &cfg.dual_iso)?;
+            ProcessingMode::CoronaFullRes => {
+                let dual = reconstruct_corona_bayer(frame, &cfg.corona)?;
                 detection_opt = Some(dual.detection);
                 calibration_opt = Some(dual.calibration);
                 let mut img = demosaic_bayer_f32(
@@ -246,11 +246,11 @@ impl Processor {
                     frame.metadata.wb_coeffs,
                     frame.metadata.clone(),
                 )?;
-                smooth_chroma_rgb(&mut img, cfg.dual_iso.chroma_smooth);
+                smooth_chroma_rgb(&mut img, cfg.corona.chroma_smooth);
                 img
             }
-            ProcessingMode::DualIsoDenoise => {
-                let dual = reconstruct_dual_iso_bayer(frame, &cfg.dual_iso)?;
+            ProcessingMode::CoronaDenoise => {
+                let dual = reconstruct_corona_bayer(frame, &cfg.corona)?;
                 detection_opt = Some(dual.detection);
                 calibration_opt = Some(dual.calibration);
                 let mut dn_cfg = cfg.denoise.clone();
@@ -265,7 +265,7 @@ impl Processor {
                     frame.metadata.clone(),
                     &dn_cfg,
                 )?;
-                smooth_chroma_rgb(&mut img, cfg.dual_iso.chroma_smooth);
+                smooth_chroma_rgb(&mut img, cfg.corona.chroma_smooth);
                 denoise_opt = Some(summary);
                 img
             }
@@ -285,8 +285,8 @@ impl Processor {
         Ok(FrameProcessResult {
             image: rgb,
             effective_mode,
-            dual_iso_detection: detection_opt,
-            dual_iso_calibration: calibration_opt,
+            corona_detection: detection_opt,
+            corona_calibration: calibration_opt,
             denoise: denoise_opt,
             lensfun: lensfun_opt,
         })
@@ -300,15 +300,15 @@ impl Processor {
     ) -> Result<(
         LinearRgbImage,
         ProcessingMode,
-        Option<DualIsoDetection>,
-        Option<DualIsoCalibration>,
+        Option<CoronaDetection>,
+        Option<CoronaCalibration>,
     )> {
         let res = self.process_frame_detailed(frame, cfg)?;
         Ok((
             res.image,
             res.effective_mode,
-            res.dual_iso_detection,
-            res.dual_iso_calibration,
+            res.corona_detection,
+            res.corona_calibration,
         ))
     }
 
@@ -374,8 +374,8 @@ impl Processor {
             output_width: res.image.width,
             output_height: res.image.height,
             bayer_pattern: frame.pattern.as_str().to_string(),
-            dual_iso_detection: res.dual_iso_detection,
-            dual_iso_calibration: res.dual_iso_calibration,
+            corona_detection: res.corona_detection,
+            corona_calibration: res.corona_calibration,
             denoise: res.denoise,
             lensfun: res.lensfun,
             elapsed_ms: start.elapsed().as_millis() as u64,

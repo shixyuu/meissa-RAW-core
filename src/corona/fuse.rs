@@ -1,12 +1,12 @@
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::dual_iso::calibrate::DualIsoCalibration;
+use crate::corona::calibrate::CoronaCalibration;
 use crate::image::BayerFrame;
 
-/// Configuration for 3-zone Dual ISO HDR fusion.
+/// Configuration for 3-zone Corona HDR fusion.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct DualIsoFuseConfig {
+pub struct CoronaFuseConfig {
     /// Start of highlight blend transition as a fraction of High-ISO clip ceiling.
     pub highlight_start: f32,
     /// End of highlight blend transition as a fraction of High-ISO clip ceiling.
@@ -15,7 +15,7 @@ pub struct DualIsoFuseConfig {
     pub fullres_midtone_recovery: bool,
 }
 
-impl Default for DualIsoFuseConfig {
+impl Default for CoronaFuseConfig {
     fn default() -> Self {
         Self {
             highlight_start: 0.65,
@@ -36,13 +36,13 @@ fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
 
 /// Fuses normalized High-ISO and Low-ISO fields into a single HDR Bayer plane
 /// in Low-ISO linear units (`1.0 = white_low - black_low`).
-pub fn fuse_dual_iso_bayer(
+pub fn fuse_corona_bayer(
     frame: &BayerFrame,
-    cal: &DualIsoCalibration,
+    cal: &CoronaCalibration,
     high_field: &[f32],
     low_field: &[f32],
     is_bright_row: &[bool],
-    cfg: &DualIsoFuseConfig,
+    cfg: &CoronaFuseConfig,
 ) -> Vec<f32> {
     let w = frame.width;
     let h = frame.height;

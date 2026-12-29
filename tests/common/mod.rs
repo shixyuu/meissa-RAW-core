@@ -18,8 +18,8 @@ pub struct SyntheticCfaDngParams {
     pub white_level: u32,
     pub wb_as_shot_neutral: [f32; 3],
     pub color_matrix_d65: [f32; 9],
-    /// Optional Dual ISO parameters `(phase, ev_gap)`.
-    pub dual_iso: Option<(u8, f32)>,
+    /// Optional Corona parameters `(phase, ev_gap)`.
+    pub corona: Option<(u8, f32)>,
     /// Optional read-noise standard deviation in ADU.
     pub read_noise_adu: f32,
 }
@@ -36,7 +36,7 @@ impl Default for SyntheticCfaDngParams {
             color_matrix_d65: [
                 0.6722, -0.0635, -0.0963, -0.4287, 1.2460, 0.2028, -0.0908, 0.2162, 0.5668,
             ],
-            dual_iso: None,
+            corona: None,
             read_noise_adu: 0.0,
         }
     }
@@ -75,7 +75,7 @@ where
 
     let mut pixels = Vec::with_capacity(w * h * 2);
     for y in 0..h {
-        let gain = match params.dual_iso {
+        let gain = match params.corona {
             Some((phase, ev)) if ((y + 4 - (phase as usize)) & 3) < 2 => 2.0_f32.powf(ev),
             _ => 1.0,
         };

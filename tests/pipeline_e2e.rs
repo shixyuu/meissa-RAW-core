@@ -3,14 +3,14 @@ mod common;
 use approx::assert_relative_eq;
 use common::{validate_linear_dng_bytes, write_synthetic_cfa_dng, SyntheticCfaDngParams};
 use meissa_core::{
-    BayerPattern, BitDepth, ChromaSmoothMode, DngCompression, DngOutputConfig, DualIsoConfig,
-    ProcessConfig, ProcessingMode, Processor, SuperPixelAlignment, SuperPixelConfig,
+    BayerPattern, BitDepth, ChromaSmoothMode, DngCompression, DngOutputConfig, CoronaConfig,
+    ProcessConfig, ProcessingMode, Processor, SolisAlignment, SolisConfig,
 };
 use rawler::rawimage::{RawImageData, RawPhotometricInterpretation};
 use tempfile::tempdir;
 
 #[test]
-fn superpixel_e2e_roundtrip_with_rawler() {
+fn solis_e2e_roundtrip_with_rawler() {
     let dir = tempdir().unwrap();
     let in_path = dir.path().join("standard.dng");
     let out_path = dir.path().join("standard_linear.dng");
@@ -29,8 +29,8 @@ fn superpixel_e2e_roundtrip_with_rawler() {
 
     let cfg = ProcessConfig {
         mode: ProcessingMode::Auto,
-        superpixel: SuperPixelConfig {
-            alignment: SuperPixelAlignment::Exact,
+        solis: SolisConfig {
+            alignment: SolisAlignment::Exact,
             green_balance: false,
             hot_pixel_filter: false,
             chroma_lowpass: 0.0,
@@ -47,7 +47,7 @@ fn superpixel_e2e_roundtrip_with_rawler() {
 
     let processor = Processor::new();
     let report = processor.process_file(&in_path, &out_path, &cfg).unwrap();
-    assert_eq!(report.effective_mode, ProcessingMode::SuperPixel);
+    assert_eq!(report.effective_mode, ProcessingMode::Solis);
     assert_eq!(report.output_width, 64);
     assert_eq!(report.output_height, 48);
 
@@ -72,9 +72,9 @@ fn superpixel_e2e_roundtrip_with_rawler() {
 }
 
 #[test]
-fn dual_iso_hdr_shadow_snr_highlight_recovery_and_no_banding() {
+fn corona_hdr_shadow_snr_highlight_recovery_and_no_banding() {
     let dir = tempdir().unwrap();
-    let in_path = dir.path().join("dual_iso.dng");
+    let in_path = dir.path().join("corona.dng");
 
     let params = SyntheticCfaDngParams {
         width: 192,
@@ -82,7 +82,7 @@ fn dual_iso_hdr_shadow_snr_highlight_recovery_and_no_banding() {
         pattern: BayerPattern::Rggb,
         black_level: 2048,
         white_level: 15_000,
-        dual_iso: Some((2, 3.0)), // 3 EV gap, phase 2
+        corona: Some((2, 3.0)), // 3 EV gap, phase 2
         read_noise_adu: 12.0,
         ..Default::default()
     };
@@ -104,15 +104,15 @@ fn dual_iso_hdr_shadow_snr_highlight_recovery_and_no_banding() {
 
     let processor = Processor::new();
     let inspect = processor.inspect_file(&in_path).unwrap();
-    assert!(inspect.dual_iso.is_dual_iso, "expected Dual ISO detection: {:?}", inspect.dual_iso);
-    assert_eq!(inspect.dual_iso.phase, 2);
-    assert!((inspect.dual_iso.estimated_ev - 3.0).abs() < 0.15);
+    assert!(inspect.corona.is_corona, "expected Corona detection: {:?}", inspect.corona);
+    assert_eq!(inspect.corona.phase, 2);
+    assert!((inspect.corona.estimated_ev - 3.0).abs() < 0.15);
 
-    // 1. Test Auto -> DualIsoFullRes (Dual ISO and Super Pixel are mutually exclusive)
+    // 1. Test Auto -> CoronaFullRes (Corona and Solis are mutually exclusive)
     let out_auto = dir.path().join("dual_auto_f32.dng");
     let cfg_auto = ProcessConfig {
         mode: ProcessingMode::Auto,
-        dual_iso: DualIsoConfig {
+        corona: CoronaConfig {
             chroma_smooth: ChromaSmoothMode::Radius1,
             ..Default::default()
         },
@@ -125,7 +125,7 @@ fn dual_iso_hdr_shadow_snr_highlight_recovery_and_no_banding() {
         ..Default::default()
     };
     let rep_auto = processor.process_file(&in_path, &out_auto, &cfg_auto).unwrap();
-    assert_eq!(rep_auto.effective_mode, ProcessingMode::DualIsoFullRes);
+    assert_eq!(rep_auto.effective_mode, ProcessingMode::CoronaFullRes);
     assert_eq!(rep_auto.output_width, 192);
     assert_eq!(rep_auto.output_height, 160);
 
@@ -168,10 +168,10 @@ fn dual_iso_hdr_shadow_snr_highlight_recovery_and_no_banding() {
     let mean_hi: f32 = hi_vals.iter().sum::<f32>() / hi_vals.len() as f32;
     assert_relative_eq!(mean_hi, 0.35, epsilon = 0.005);
 
-    // 2. Test DualIsoFullRes with U16 Deflate and NO preview thumbnail
+    // 2. Test CoronaFullRes with U16 Deflate and NO preview thumbnail
     let out_full = dir.path().join("dual_full_u16_deflate.dng");
     let cfg_full = ProcessConfig {
-        mode: ProcessingMode::DualIsoFullRes,
+        mode: ProcessingMode::CoronaFullRes,
         dng: DngOutputConfig {
             bit_depth: BitDepth::U16,
             compression: DngCompression::Deflate,
@@ -181,16 +181,16 @@ fn dual_iso_hdr_shadow_snr_highlight_recovery_and_no_banding() {
         ..Default::default()
     };
     let rep_full = processor.process_file(&in_path, &out_full, &cfg_full).unwrap();
-    assert_eq!(rep_full.effective_mode, ProcessingMode::DualIsoFullRes);
+    assert_eq!(rep_full.effective_mode, ProcessingMode::CoronaFullRes);
     assert_eq!(rep_full.output_width, 192);
     assert_eq!(rep_full.output_height, 160);
     let full_bytes = std::fs::read(&out_full).unwrap();
     validate_linear_dng_bytes(&full_bytes, 192, 160, 16, 8, false, true);
 
-    // 3. Test DualIsoFullRes U16 Uncompressed round-trip via rawler & check zero 2-row banding
+    // 3. Test CoronaFullRes U16 Uncompressed round-trip via rawler & check zero 2-row banding
     let out_full_raw = dir.path().join("dual_full_u16_none.dng");
     let cfg_full_raw = ProcessConfig {
-        mode: ProcessingMode::DualIsoFullRes,
+        mode: ProcessingMode::CoronaFullRes,
         dng: DngOutputConfig {
             bit_depth: BitDepth::U16,
             compression: DngCompression::Uncompressed,
@@ -262,7 +262,7 @@ fn all_four_output_combinations_pass_structural_validation() {
                     .path()
                     .join(format!("out_{expect_bps}_{expect_comp}_{preview}.dng"));
                 let cfg = ProcessConfig {
-                    mode: ProcessingMode::SuperPixel,
+                    mode: ProcessingMode::Solis,
                     dng: DngOutputConfig {
                         bit_depth: depth,
                         compression: comp,
@@ -286,7 +286,7 @@ fn all_four_output_combinations_pass_structural_validation() {
 }
 
 #[test]
-fn superpixel_and_dual_iso_cannot_be_enabled_together() {
+fn solis_and_corona_cannot_be_enabled_together() {
     let dir = tempdir().unwrap();
     let in_path = dir.path().join("single.dng");
     write_synthetic_cfa_dng(
@@ -302,23 +302,23 @@ fn superpixel_and_dual_iso_cannot_be_enabled_together() {
     let frame = meissa_core::load_raw_file(&in_path).unwrap();
     let processor = Processor::new();
 
-    for dual_iso in [
-        DualIsoConfig {
+    for corona in [
+        CoronaConfig {
             force: true,
             ..Default::default()
         },
-        DualIsoConfig {
+        CoronaConfig {
             phase_override: Some(0),
             ..Default::default()
         },
-        DualIsoConfig {
+        CoronaConfig {
             ev_override: Some(3.0),
             ..Default::default()
         },
     ] {
         let cfg = ProcessConfig {
-            mode: ProcessingMode::SuperPixel,
-            dual_iso,
+            mode: ProcessingMode::Solis,
+            corona,
             ..Default::default()
         };
         assert!(matches!(

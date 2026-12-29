@@ -1,10 +1,10 @@
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::dual_iso::calibrate::DualIsoCalibration;
+use crate::corona::calibrate::CoronaCalibration;
 use crate::image::BayerFrame;
 
-/// Missing-row interpolation method for Magic Lantern Dual ISO reconstruction.
+/// Missing-row interpolation method for Magic Lantern Corona reconstruction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum InterpolationMethod {
     /// 5-direction edge-directed interpolation using 3-tap horizontal matching.
@@ -18,7 +18,7 @@ pub enum InterpolationMethod {
 /// `1.0 = white_low - black_low`), filling missing rows according to `method`.
 pub fn build_interpolated_fields(
     frame: &BayerFrame,
-    cal: &DualIsoCalibration,
+    cal: &CoronaCalibration,
     method: InterpolationMethod,
 ) -> (Vec<f32>, Vec<f32>, Vec<bool>) {
     let w = frame.width;
@@ -179,7 +179,7 @@ fn fill_missing_row(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dual_iso::calibrate::calibrate_dual_iso;
+    use crate::corona::calibrate::calibrate_corona;
     use crate::image::{BayerPattern, CameraMetadata};
 
     #[test]
@@ -221,7 +221,7 @@ mod tests {
             sensor_bps: 14,
             metadata: CameraMetadata::default(),
         };
-        let cal = calibrate_dual_iso(&frame, phase as u8, Some(2.0)).unwrap();
+        let cal = calibrate_corona(&frame, phase as u8, Some(2.0)).unwrap();
 
         let (hi_edge, _, is_bright) =
             build_interpolated_fields(&frame, &cal, InterpolationMethod::EdgeDirected);

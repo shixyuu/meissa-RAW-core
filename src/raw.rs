@@ -105,7 +105,7 @@ fn from_raw_image(raw: RawImage, raw_meta: Option<RawMetadata>) -> Result<BayerF
     // Map white level to cropped 2x2 Bayer cell order.
     let white_level = extract_bayer_white_level(&raw.whitelevel.0, crop_x, crop_y);
 
-    // Compute per-phase optical black medians before cropping (for Dual ISO calibration).
+    // Compute per-phase optical black medians before cropping (for Corona calibration).
     let optical_black_by_phase = if !raw.blackareas.is_empty() {
         compute_optical_black_by_phase(
             &raw_data_f32,

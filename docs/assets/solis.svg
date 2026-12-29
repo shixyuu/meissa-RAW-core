@@ -21,7 +21,7 @@
   <rect x="0" y="0" width="880" height="280" rx="16" fill="url(#bg)" stroke="#27272A" stroke-width="1.5"/>
 
   <!-- Header -->
-  <text x="36" y="42" class="title">Bayer Super Pixel · 超级像素</text>
+  <text x="36" y="42" class="title">Bayer Solis · 超级像素</text>
   <text x="36" y="64" class="sub">将 2×2 原始传感器单元直接合成为 1 个纯净线性 RGB 像素，不做跨通道猜测</text>
 
   <!-- Left: 4x4 Bayer CFA -->
@@ -68,7 +68,7 @@
     <rect x="130" y="138" width="38" height="38" rx="6" fill="#3B82F6"/>
     <text x="149" y="157" class="cell">B</text>
 
-    <!-- Dashed 2x2 superpixel grouping boxes -->
+    <!-- Dashed 2x2 solis grouping boxes -->
     <rect x="-2" y="6" width="84" height="84" rx="8" fill="none" stroke="#F4F4F5" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.65"/>
     <rect x="86" y="6" width="84" height="84" rx="8" fill="none" stroke="#F4F4F5" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.35"/>
     <rect x="-2" y="94" width="84" height="84" rx="8" fill="none" stroke="#F4F4F5" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.35"/>

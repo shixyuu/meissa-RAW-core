@@ -1,12 +1,12 @@
 use serde::{Deserialize, Serialize};
 
-use crate::dual_iso::detect::median;
+use crate::corona::detect::median;
 use crate::error::{MeissaError, Result};
 use crate::image::BayerFrame;
 
-/// Per-ISO black/white levels, gain multipliers, and noise calibration for Dual ISO decoding.
+/// Per-ISO black/white levels, gain multipliers, and noise calibration for Corona decoding.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct DualIsoCalibration {
+pub struct CoronaCalibration {
     pub phase: u8,
     /// Global estimated EV gap (`log2(median_gain)`).
     pub ev_gap: f32,
@@ -24,17 +24,17 @@ pub struct DualIsoCalibration {
     pub shadow_sigma_low: f32,
 }
 
-/// Calibrates Dual ISO gain, black levels, white levels, and Low-ISO shadow noise.
-pub fn calibrate_dual_iso(
+/// Calibrates Corona gain, black levels, white levels, and Low-ISO shadow noise.
+pub fn calibrate_corona(
     frame: &BayerFrame,
     phase: u8,
     override_ev: Option<f32>,
-) -> Result<DualIsoCalibration> {
+) -> Result<CoronaCalibration> {
     if frame.height < 8 || frame.width < 8 {
         return Err(MeissaError::InvalidDimensions {
             width: frame.width,
             height: frame.height,
-            reason: "Dual ISO calibration requires dimensions >= 8x8".to_string(),
+            reason: "Corona calibration requires dimensions >= 8x8".to_string(),
         });
     }
 
@@ -119,7 +119,7 @@ pub fn calibrate_dual_iso(
         }
         if all_ratios.is_empty() {
             return Err(MeissaError::CalibrationFailed(
-                "insufficient unclipped flat pixels to calibrate Dual ISO gain".to_string(),
+                "insufficient unclipped flat pixels to calibrate Corona gain".to_string(),
             ));
         }
         median(&mut all_ratios)
@@ -127,7 +127,7 @@ pub fn calibrate_dual_iso(
 
     if !gain_global.is_finite() || gain_global <= 0.5 {
         return Err(MeissaError::CalibrationFailed(format!(
-            "invalid global Dual ISO gain: {gain_global}"
+            "invalid global Corona gain: {gain_global}"
         )));
     }
 
@@ -161,7 +161,7 @@ pub fn calibrate_dual_iso(
     let mut g_sorted = gain;
     let med_gain = median(&mut g_sorted);
 
-    Ok(DualIsoCalibration {
+    Ok(CoronaCalibration {
         phase: phase_u as u8,
         ev_gap: med_gain.log2(),
         gain,
@@ -438,7 +438,7 @@ mod tests {
             metadata: CameraMetadata::default(),
         };
 
-        let cal = calibrate_dual_iso(&frame, phase as u8, None).unwrap();
+        let cal = calibrate_corona(&frame, phase as u8, None).unwrap();
         for pos in 0..4 {
             let rel_err = (cal.gain[pos] - true_gain).abs() / true_gain;
             assert!(rel_err < 0.02, "pos={pos} gain={} expected={true_gain}", cal.gain[pos]);

@@ -2,26 +2,26 @@
 //!
 //! Provides:
 //! - RAW decoding via `rawler` into active-area [`BayerFrame`] buffers
-//! - 2x2 Bayer Super Pixel conversion (`Exact` and `CentroidAligned`)
+//! - 2x2 Bayer Solis conversion (`Exact` and `CentroidAligned`)
 //! - RAW-domain joint denoising & demosaicing (pure-Rust GAT VST patch
 //!   denoiser + RCD + Inpaint-Opposed highlight reconstruction, plus pluggable `tract-onnx`
 //!   ONNX neural inference behind the `onnx` feature)
 //! - Pure-Rust Lensfun optical lens correction (vignetting, distortion, TCA)
-//! - Magic Lantern Dual ISO detection, calibration, edge-directed interpolation,
+//! - Magic Lantern Corona detection, calibration, edge-directed interpolation,
 //!   3-zone HDR fusion, and opponent-space chroma median smoothing
 //! - Adobe DNG 1.4 LinearRaw (`PhotometricInterpretation = 34892`) writer
 
 pub mod demosaic;
 pub mod denoise;
 pub mod dng;
-pub mod dual_iso;
+pub mod corona;
 pub mod error;
 pub mod image;
 pub mod lensfun;
 pub mod pipeline;
 pub mod preview;
 pub mod raw;
-pub mod superpixel;
+pub mod solis;
 
 pub use denoise::{
     denoise_bayer_4ch, estimate_bayer_noise, process_raw_denoise_bayer, DenoiseBackend,
@@ -37,10 +37,10 @@ pub use demosaic::{
     DemosaicAlgorithm,
 };
 pub use dng::{write_linear_dng, write_linear_dng_to_writer, BitDepth, DngCompression, DngOutputConfig};
-pub use dual_iso::{
-    calibrate_dual_iso, detect_dual_iso, fuse_dual_iso_bayer, reconstruct_dual_iso_bayer,
-    smooth_chroma_rgb, ChromaSmoothMode, DualIsoBayerOutput, DualIsoCalibration, DualIsoConfig,
-    DualIsoDetection, DualIsoFuseConfig, InterpolationMethod,
+pub use corona::{
+    calibrate_corona, detect_corona, fuse_corona_bayer, reconstruct_corona_bayer,
+    smooth_chroma_rgb, ChromaSmoothMode, CoronaBayerOutput, CoronaCalibration, CoronaConfig,
+    CoronaDetection, CoronaFuseConfig, InterpolationMethod,
 };
 pub use error::{MeissaError, Result};
 pub use image::{
@@ -61,6 +61,6 @@ pub use preview::{
     render_srgb_preview_with_look, PreviewLook, RgbHistogram, SrgbPreview,
 };
 pub use raw::{load_raw_bytes, load_raw_file};
-pub use superpixel::{
-    superpixel_bayer, superpixel_normalized_bayer, SuperPixelAlignment, SuperPixelConfig,
+pub use solis::{
+    solis_bayer, solis_normalized_bayer, SolisAlignment, SolisConfig,
 };

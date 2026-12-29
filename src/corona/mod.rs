@@ -4,10 +4,10 @@ pub mod detect;
 pub mod fuse;
 pub mod interpolate;
 
-pub use calibrate::{calibrate_dual_iso, DualIsoCalibration};
+pub use calibrate::{calibrate_corona, CoronaCalibration};
 pub use chroma::{smooth_chroma_rgb, ChromaSmoothMode};
-pub use detect::{detect_dual_iso, DualIsoDetection};
-pub use fuse::{fuse_dual_iso_bayer, DualIsoFuseConfig};
+pub use detect::{detect_corona, CoronaDetection};
+pub use fuse::{fuse_corona_bayer, CoronaFuseConfig};
 pub use interpolate::{build_interpolated_fields, InterpolationMethod};
 
 use serde::{Deserialize, Serialize};
@@ -15,12 +15,12 @@ use serde::{Deserialize, Serialize};
 use crate::error::{MeissaError, Result};
 use crate::image::BayerFrame;
 
-/// Configuration for the Magic Lantern Dual ISO Bayer reconstruction stage.
+/// Configuration for the Magic Lantern Corona Bayer reconstruction stage.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct DualIsoConfig {
+pub struct CoronaConfig {
     pub interpolation: InterpolationMethod,
     pub chroma_smooth: ChromaSmoothMode,
-    pub fuse: DualIsoFuseConfig,
+    pub fuse: CoronaFuseConfig,
     /// Proceed even if automatic detector confidence falls below threshold.
     pub force: bool,
     /// Optional explicit bright-row phase override (`0..=3`).
@@ -29,12 +29,12 @@ pub struct DualIsoConfig {
     pub ev_override: Option<f32>,
 }
 
-impl Default for DualIsoConfig {
+impl Default for CoronaConfig {
     fn default() -> Self {
         Self {
             interpolation: InterpolationMethod::EdgeDirected,
             chroma_smooth: ChromaSmoothMode::Off,
-            fuse: DualIsoFuseConfig::default(),
+            fuse: CoronaFuseConfig::default(),
             force: false,
             phase_override: None,
             ev_override: None,
@@ -42,34 +42,34 @@ impl Default for DualIsoConfig {
     }
 }
 
-/// Output of Dual ISO reconstruction in normalized Low-ISO Bayer linear space.
+/// Output of Corona reconstruction in normalized Low-ISO Bayer linear space.
 #[derive(Debug, Clone)]
-pub struct DualIsoBayerOutput {
+pub struct CoronaBayerOutput {
     pub data: Vec<f32>,
-    pub detection: DualIsoDetection,
-    pub calibration: DualIsoCalibration,
+    pub detection: CoronaDetection,
+    pub calibration: CoronaCalibration,
 }
 
 /// Runs detection, per-ISO calibration, missing-row interpolation, and 3-zone HDR fusion.
-pub fn reconstruct_dual_iso_bayer(
+pub fn reconstruct_corona_bayer(
     frame: &BayerFrame,
-    cfg: &DualIsoConfig,
-) -> Result<DualIsoBayerOutput> {
-    let detection = detect_dual_iso(frame);
-    if !detection.is_dual_iso && !cfg.force && cfg.phase_override.is_none() {
-        return Err(MeissaError::DualIsoNotDetected {
+    cfg: &CoronaConfig,
+) -> Result<CoronaBayerOutput> {
+    let detection = detect_corona(frame);
+    if !detection.is_corona && !cfg.force && cfg.phase_override.is_none() {
+        return Err(MeissaError::CoronaNotDetected {
             confidence: detection.confidence,
             estimated_ev: detection.estimated_ev,
         });
     }
 
     let phase = cfg.phase_override.unwrap_or(detection.phase) & 3;
-    let calibration = calibrate_dual_iso(frame, phase, cfg.ev_override)?;
+    let calibration = calibrate_corona(frame, phase, cfg.ev_override)?;
     let (high_field, low_field, is_bright_row) =
         build_interpolated_fields(frame, &calibration, cfg.interpolation);
-    let data = fuse_dual_iso_bayer(frame, &calibration, &high_field, &low_field, &is_bright_row, &cfg.fuse);
+    let data = fuse_corona_bayer(frame, &calibration, &high_field, &low_field, &is_bright_row, &cfg.fuse);
 
-    Ok(DualIsoBayerOutput {
+    Ok(CoronaBayerOutput {
         data,
         detection,
         calibration,

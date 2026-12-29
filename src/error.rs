@@ -22,10 +22,10 @@ pub enum MeissaError {
         reason: String,
     },
 
-    #[error("Dual ISO pattern not detected (confidence={confidence:.3}, estimated_ev={estimated_ev:.2})")]
-    DualIsoNotDetected { confidence: f32, estimated_ev: f32 },
+    #[error("Corona pattern not detected (confidence={confidence:.3}, estimated_ev={estimated_ev:.2})")]
+    CoronaNotDetected { confidence: f32, estimated_ev: f32 },
 
-    #[error("Dual ISO calibration failed: {0}")]
+    #[error("Corona calibration failed: {0}")]
     CalibrationFailed(String),
 
     #[error("DNG write error: {0}")]

@@ -2,10 +2,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::image::BayerFrame;
 
-/// Result of automatic Magic Lantern Dual ISO pattern detection.
+/// Result of automatic Magic Lantern Corona pattern detection.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct DualIsoDetection {
-    pub is_dual_iso: bool,
+pub struct CoronaDetection {
+    pub is_corona: bool,
     /// First row index modulo 4 of the High-ISO (bright) pair (`phase` and `(phase + 1) % 4`).
     pub phase: u8,
     /// Estimated EV gap between High-ISO and Low-ISO rows.
@@ -28,10 +28,10 @@ struct PhaseStats {
     total_count: usize,
 }
 
-/// Detects Magic Lantern Dual ISO 2-bright / 2-dark interleaved row structure.
-pub fn detect_dual_iso(frame: &BayerFrame) -> DualIsoDetection {
-    let empty = DualIsoDetection {
-        is_dual_iso: false,
+/// Detects Magic Lantern Corona 2-bright / 2-dark interleaved row structure.
+pub fn detect_corona(frame: &BayerFrame) -> CoronaDetection {
+    let empty = CoronaDetection {
+        is_corona: false,
         phase: 0,
         estimated_ev: 0.0,
         confidence: 0.0,
@@ -122,7 +122,7 @@ pub fn detect_dual_iso(frame: &BayerFrame) -> DualIsoDetection {
         y_base += y_step.max(4);
     }
 
-    let mut best: Option<DualIsoDetection> = None;
+    let mut best: Option<CoronaDetection> = None;
     let mut best_score = f32::NEG_INFINITY;
 
     for (phase, st) in stats.iter_mut().enumerate() {
@@ -148,13 +148,13 @@ pub fn detect_dual_iso(frame: &BayerFrame) -> DualIsoDetection {
             let parity_score = (1.0 - (med_a - med_b).abs() / 0.6).clamp(0.0, 1.0);
             let mad_score = (1.0 - mad / 0.5).clamp(0.0, 1.0);
             let confidence = (pos_frac * (0.5 * parity_score + 0.5 * mad_score)).clamp(0.0, 1.0);
-            let is_dual_iso = st.total_count >= 32
+            let is_corona = st.total_count >= 32
                 && est_ev >= 0.45
                 && (med_a - med_b).abs() <= 0.45
                 && confidence >= 0.65;
 
-            best = Some(DualIsoDetection {
-                is_dual_iso,
+            best = Some(CoronaDetection {
+                is_corona,
                 phase: phase as u8,
                 estimated_ev: est_ev,
                 confidence,
@@ -187,7 +187,7 @@ mod tests {
     use super::*;
     use crate::image::{BayerPattern, CameraMetadata};
 
-    fn make_dual_iso_frame(w: usize, h: usize, phase: usize, ev: f32) -> BayerFrame {
+    fn make_corona_frame(w: usize, h: usize, phase: usize, ev: f32) -> BayerFrame {
         let black = 2048.0_f32;
         let white = 15000.0_f32;
         let gain = 2.0_f32.powf(ev);
@@ -222,9 +222,9 @@ mod tests {
     fn detects_all_phases_and_ev_gaps() {
         for phase in 0..4usize {
             for ev in [1.0_f32, 2.0, 3.0, 4.0] {
-                let frame = make_dual_iso_frame(128, 128, phase, ev);
-                let det = detect_dual_iso(&frame);
-                assert!(det.is_dual_iso, "failed to detect phase={phase} ev={ev}: {det:?}");
+                let frame = make_corona_frame(128, 128, phase, ev);
+                let det = detect_corona(&frame);
+                assert!(det.is_corona, "failed to detect phase={phase} ev={ev}: {det:?}");
                 assert_eq!(det.phase as usize, phase, "wrong phase for ev={ev}: {det:?}");
                 assert!(
                     (det.estimated_ev - ev).abs() < 0.15,
@@ -238,9 +238,9 @@ mod tests {
 
     #[test]
     fn rejects_single_iso_image() {
-        let frame = make_dual_iso_frame(128, 128, 0, 0.0);
-        let det = detect_dual_iso(&frame);
-        assert!(!det.is_dual_iso, "false positive on single ISO: {det:?}");
+        let frame = make_corona_frame(128, 128, 0, 0.0);
+        let det = detect_corona(&frame);
+        assert!(!det.is_corona, "false positive on single ISO: {det:?}");
     }
 
     #[test]
@@ -266,7 +266,7 @@ mod tests {
             sensor_bps: 14,
             metadata: CameraMetadata::default(),
         };
-        let det = detect_dual_iso(&frame);
-        assert!(!det.is_dual_iso, "false positive on 1-row stripe: {det:?}");
+        let det = detect_corona(&frame);
+        assert!(!det.is_corona, "false positive on 1-row stripe: {det:?}");
     }
 }

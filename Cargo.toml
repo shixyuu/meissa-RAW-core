@@ -2,9 +2,9 @@
 name = "meissa-core"
 version = "0.1.0"
 edition = "2021"
-license = "MIT OR Apache-2.0"
+license-file = "LICENSE"
 authors = ["Meissa Photo Lab Contributors"]
-description = "Core RAW preprocessing library for Meissa Photo Lab (Super Pixel, Magic Lantern Dual ISO, RAW Denoise, Lensfun, Linear DNG 1.4)"
+description = "Core RAW preprocessing library for Meissa Photo Lab (Solis, Corona, RAW Denoise, Lensfun, Linear DNG 1.4)"
 repository = "https://github.com/shixyuu/meissa-RAW-core"
 
 [features]

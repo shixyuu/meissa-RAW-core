@@ -341,7 +341,7 @@ fn lensfun_distortion_straightens_curved_line() {
 }
 
 #[test]
-fn raw_denoise_classical_and_dual_iso_lensfun_e2e_roundtrip() {
+fn raw_denoise_classical_and_corona_lensfun_e2e_roundtrip() {
     let dir = tempdir().unwrap();
     let in_path = dir.path().join("noisy_dual.dng");
     let xml_path = dir.path().join("lensfun.xml");
@@ -356,7 +356,7 @@ fn raw_denoise_classical_and_dual_iso_lensfun_e2e_roundtrip() {
             pattern: BayerPattern::Rggb,
             black_level: 2048,
             white_level: 15_000,
-            dual_iso: Some((0, 3.0)),
+            corona: Some((0, 3.0)),
             read_noise_adu: 18.0,
             ..Default::default()
         },
@@ -365,7 +365,7 @@ fn raw_denoise_classical_and_dual_iso_lensfun_e2e_roundtrip() {
     .unwrap();
 
     let cfg = ProcessConfig {
-        mode: ProcessingMode::DualIsoDenoise,
+        mode: ProcessingMode::CoronaDenoise,
         demosaic: DemosaicAlgorithm::Rcd,
         denoise: DenoiseConfig {
             luma_strength: 0.7,
@@ -393,7 +393,7 @@ fn raw_denoise_classical_and_dual_iso_lensfun_e2e_roundtrip() {
 
     let processor = Processor::new();
     let rep = processor.process_file(&in_path, &out_path, &cfg).unwrap();
-    assert_eq!(rep.effective_mode, ProcessingMode::DualIsoDenoise);
+    assert_eq!(rep.effective_mode, ProcessingMode::CoronaDenoise);
     assert!(rep.denoise.is_some());
     let lf = rep.lensfun.expect("expected lensfun report");
     assert!(lf.vignetting_applied && lf.distortion_applied && lf.tca_applied);
